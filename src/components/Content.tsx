@@ -33,63 +33,6 @@ export function About() {
   );
 }
 
-const input =
-  "w-full rounded-none border-0 border-b border-white/20 bg-white/[0.035] px-3 py-3 text-base text-concrete outline-none";
-
-/**
- * The contact form has no backend right now, so it is shown read-only. Nothing is submitted and no
- * success message is ever shown. Visitors are pointed to a mailto: link instead.
- */
-export function ContactForm() {
-  const field = (id: string, label: string, ph: string, opts: { type?: string; optional?: boolean } = {}) => (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm text-concrete/70">
-        {label}
-        {opts.optional && <span className="ml-1 text-concrete/40">(optional)</span>}
-      </label>
-      <input id={id} name={id} type={opts.type ?? "text"} placeholder={ph} className={input} />
-    </div>
-  );
-
-  return (
-    <form onSubmit={(e) => e.preventDefault()} noValidate className="space-y-5" aria-describedby="form-status">
-      <div className="rounded-none border-l-2 border-orange bg-white/[0.04] px-4 py-3.5">
-        <p id="form-status" className="text-[0.95rem] leading-snug text-concrete/90">
-          The contact form is currently unavailable. Please email me directly at{" "}
-          <a href={MAILTO} className="whitespace-nowrap text-concrete underline decoration-orange underline-offset-4 transition-colors hover:text-orange">
-            {OWNER.email}
-          </a>
-          .
-        </p>
-      </div>
-      <fieldset disabled className="space-y-5 opacity-55">
-        <div className="grid gap-5 sm:grid-cols-2">
-          {field("name", "Name", "Your name")}
-          {field("email", "Email", "you@company.com", { type: "email" })}
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          {field("company", "Company", "Company name", { optional: true })}
-          <div>
-            <label htmlFor="type" className="mb-1.5 block text-sm text-concrete/70">Project type</label>
-            <select id="type" name="type" className={`${input} appearance-none`} defaultValue="Steel structures">
-              {["Steel structures", "Concrete", "Civil engineering", "Heavy lifting", "Something else"].map((t) => (
-                <option key={t} className="bg-ink" value={t}>{t}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div>
-          <label htmlFor="message" className="mb-1.5 block text-sm text-concrete/70">Message</label>
-          <textarea id="message" name="message" rows={4} placeholder="What do you need to build or lift?" className={`${input} resize-none`} />
-        </div>
-        <button type="submit" className="btn cursor-not-allowed" aria-disabled="true">
-          Form unavailable
-        </button>
-      </fieldset>
-    </form>
-  );
-}
-
 export function Contact() {
   return (
     <section id="contact" className="relative overflow-hidden bg-ink px-5 py-20 text-concrete md:px-12 md:py-28">
@@ -99,27 +42,22 @@ export function Contact() {
             HAVE A PROJECT <span className="text-orange">IN MIND?</span>
           </motion.h2>
           <motion.p {...rise} className={`mt-5 max-w-sm text-concrete/80 ${BODY}`}>{CONTACT.support}</motion.p>
-          <motion.div {...rise} className="mt-10 space-y-5 border-t border-white/10 pt-7">
-            <div>
-              <p className="text-sm text-concrete/55">Name</p>
-              <p className="mt-1 text-lg">{OWNER.name}</p>
-            </div>
-            <div>
-              <p className="text-sm text-concrete/55">Email</p>
-              <GmailLink className="mt-1 inline-block break-all text-lg underline decoration-white/25 underline-offset-[6px] transition-colors hover:text-orange hover:decoration-orange">
-                {OWNER.email}
-              </GmailLink>
-              <p className="mt-2 text-sm text-concrete/55">
-                Opens Gmail in a new tab ·{" "}
-                <a href={MAILTO} className="underline decoration-white/25 underline-offset-4 hover:text-orange">
-                  use your mail app instead
-                </a>
-              </p>
-            </div>
-          </motion.div>
         </div>
-        <motion.div {...rise}>
-          <ContactForm />
+        <motion.div {...rise} className="self-center border-l-2 border-orange bg-white/[0.04] p-7 md:p-10">
+          <p className="text-sm text-concrete/55">Contact</p>
+          <p className="mt-1 text-lg">{OWNER.name}</p>
+          <p className="mt-7 text-sm text-concrete/55">Email</p>
+          <GmailLink className="mt-1 inline-block break-all text-[clamp(1.35rem,2.6vw,2.1rem)] leading-tight underline decoration-orange underline-offset-[8px] transition-colors hover:text-orange">
+            {OWNER.email}
+          </GmailLink>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <GmailLink className="btn btn-solid">
+              Email me <span aria-hidden>↗</span>
+            </GmailLink>
+            <a href={MAILTO} className="text-sm text-concrete/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-orange hover:decoration-orange">
+              Open in your mail app
+            </a>
+          </div>
         </motion.div>
       </div>
       <p className="mx-auto mt-16 max-w-[1400px] border-t border-white/10 pt-5 text-sm text-concrete/45">
