@@ -1,6 +1,6 @@
 "use client";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import type { ReactNode } from "react";
+import { motion } from "motion/react";
 import { ABOUT, CONTACT, GMAIL, MAILTO, OWNER } from "@/lib/content";
 
 const rise = {
@@ -33,184 +33,60 @@ export function About() {
   );
 }
 
-type Field = "name" | "email" | "message";
-type Errors = Partial<Record<Field, string>>;
-
-function check(f: Field, v: string): string | undefined {
-  const t = v.trim();
-  if (f === "name" && t.length < 2) return "Please enter your name.";
-  if (f === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t)) return "Enter a valid email address.";
-  if (f === "message" && t.length < 10) return "A few more words, please (at least 10 characters).";
-  return undefined;
-}
-
 const input =
-  "w-full rounded-none border-0 border-b border-white/20 bg-white/[0.035] px-3 py-3 text-base text-concrete outline-none transition-[border-color,background-color] duration-300 placeholder:text-concrete/35 hover:bg-white/[0.05] focus:border-orange focus:bg-white/[0.06]";
+  "w-full rounded-none border-0 border-b border-white/20 bg-white/[0.035] px-3 py-3 text-base text-concrete outline-none";
 
+/**
+ * The contact form has no backend right now, so it is shown read-only. Nothing is submitted and no
+ * success message is ever shown. Visitors are pointed to a mailto: link instead.
+ */
 export function ContactForm() {
-  const [errors, setErrors] = useState<Errors>({});
-  const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
-  const [note, setNote] = useState<ReactNode>("");
-  const sending = useRef(false);
-  const submissionId = useRef<string | null>(null);
-
-  // Read the value synchronously: React nulls currentTarget once the handler returns,
-  // so it must never be touched inside a deferred state updater.
-  const blur = (f: Field) => (e: { currentTarget: { value: string } | null }) => {
-    const value = e.currentTarget?.value ?? "";
-    setErrors((p) => ({ ...p, [f]: check(f, value) }));
-  };
-  const live = (f: Field) => (e: { currentTarget: { value: string } | null }) => {
-    const value = e.currentTarget?.value ?? "";
-    if (errors[f]) setErrors((p) => ({ ...p, [f]: check(f, value) }));
-  };
-
-  async function onSubmit(ev: FormEvent<HTMLFormElement>) {
-    ev.preventDefault();
-    if (sending.current) return; // block double submits before state has re-rendered
-    const form = ev.currentTarget;
-    const data = new FormData(form);
-    const v = (k: string) => String(data.get(k) ?? "");
-    const e: Errors = {};
-    (["name", "email", "message"] as Field[]).forEach((k) => {
-      const m = check(k, v(k));
-      if (m) e[k] = m;
-    });
-    setErrors(e);
-    if (Object.keys(e).length) {
-      (form.querySelector(`[name="${Object.keys(e)[0]}"]`) as HTMLElement | null)?.focus();
-      return;
-    }
-
-    sending.current = true;
-    setState("sending");
-    setNote("");
-    // One id per attempt-set: a retry after a failure reuses it, so the server never stores a duplicate.
-    submissionId.current ??= crypto.randomUUID();
-    const direct = (
-      <GmailLink className="underline decoration-orange underline-offset-4">{OWNER.email}</GmailLink>
-    );
-    try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          submissionId: submissionId.current,
-          name: v("name"),
-          email: v("email"),
-          company: v("company"),
-          projectType: v("type"),
-          message: v("message"),
-          website: v("website"),
-        }),
-      });
-      const out = (await res.json().catch(() => ({}))) as { ok?: boolean; notified?: boolean; message?: string; fields?: Errors };
-      if (res.ok && out.ok) {
-        form.reset();
-        setErrors({});
-        submissionId.current = null;
-        if (out.notified) {
-          setState("done");
-          setNote("Thank you — your message has been sent. I'll reply by email soon.");
-        } else {
-          setState("done");
-          setNote(<>Your message was saved, but the email alert failed. To be safe, also write to {direct}.</>);
-        }
-      } else if (res.status === 400 && out.fields) {
-        setState("error");
-        setErrors({ name: out.fields.name, email: out.fields.email, message: out.fields.message });
-        setNote(out.message ?? "Please check the highlighted fields.");
-      } else if (res.status === 429) {
-        setState("error");
-        setNote(<>Too many messages in a short time. Please try again later, or email {direct}.</>);
-      } else {
-        throw new Error(String(res.status));
-      }
-    } catch {
-      setState("error");
-      setNote(<>Your message was not sent — what you typed is still here. Try again, or email {direct}.</>);
-    } finally {
-      sending.current = false;
-    }
-  }
-
-  const row = (id: Field | "company", label: string, opts: { type?: string; ph: string; ac: string; optional?: boolean }) => (
+  const field = (id: string, label: string, ph: string, opts: { type?: string; optional?: boolean } = {}) => (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm text-concrete/70">
         {label}
         {opts.optional && <span className="ml-1 text-concrete/40">(optional)</span>}
       </label>
-      <input
-        id={id}
-        name={id}
-        type={opts.type ?? "text"}
-        placeholder={opts.ph}
-        autoComplete={opts.ac}
-        className={input}
-        aria-invalid={id !== "company" && !!errors[id]}
-        aria-describedby={id !== "company" && errors[id] ? `${id}-err` : undefined}
-        onBlur={id !== "company" ? blur(id) : undefined}
-        onChange={id !== "company" ? live(id) : undefined}
-      />
-      {id !== "company" && <FieldError id={`${id}-err`} msg={errors[id]} />}
+      <input id={id} name={id} type={opts.type ?? "text"} placeholder={ph} className={input} />
     </div>
   );
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5" aria-describedby="form-status">
-      {/* honeypot: hidden from people, bots fill it in */}
-      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-      <div className="grid gap-5 sm:grid-cols-2">
-        {row("name", "Name", { ph: "Your name", ac: "name" })}
-        {row("email", "Email", { type: "email", ph: "you@company.com", ac: "email" })}
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        {row("company", "Company", { ph: "Company name", ac: "organization", optional: true })}
-        <div>
-          <label htmlFor="type" className="mb-1.5 block text-sm text-concrete/70">Project type</label>
-          <select id="type" name="type" className={`${input} appearance-none`} defaultValue="Steel structures">
-            {["Steel structures", "Concrete", "Civil engineering", "Heavy lifting", "Something else"].map((t) => (
-              <option key={t} className="bg-ink" value={t}>{t}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <div>
-        <label htmlFor="message" className="mb-1.5 block text-sm text-concrete/70">Message</label>
-        <textarea
-          id="message"
-          name="message"
-          rows={4}
-          placeholder="What do you need to build or lift?"
-          className={`${input} resize-none`}
-          aria-invalid={!!errors.message}
-          aria-describedby={errors.message ? "message-err" : undefined}
-          onBlur={blur("message")}
-          onChange={live("message")}
-        />
-        <FieldError id="message-err" msg={errors.message} />
-      </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
-        <motion.button type="submit" className="btn group" whileTap={{ scale: 0.98 }} disabled={state === "sending"}>
-          {state === "sending" ? "Sending…" : "Send message"} <span aria-hidden>↗</span>
-        </motion.button>
-        <p id="form-status" role="status" aria-live="polite" className={`max-w-sm text-sm leading-snug ${state === "error" ? "text-red-300" : "text-concrete/75"}`}>
-          {note}
+    <form onSubmit={(e) => e.preventDefault()} noValidate className="space-y-5" aria-describedby="form-status">
+      <div className="rounded-none border-l-2 border-orange bg-white/[0.04] px-4 py-3.5">
+        <p id="form-status" className="text-[0.95rem] leading-snug text-concrete/90">
+          The contact form is currently unavailable. Please email me directly at{" "}
+          <a href={MAILTO} className="whitespace-nowrap text-concrete underline decoration-orange underline-offset-4 transition-colors hover:text-orange">
+            {OWNER.email}
+          </a>
+          .
         </p>
       </div>
+      <fieldset disabled className="space-y-5 opacity-55">
+        <div className="grid gap-5 sm:grid-cols-2">
+          {field("name", "Name", "Your name")}
+          {field("email", "Email", "you@company.com", { type: "email" })}
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {field("company", "Company", "Company name", { optional: true })}
+          <div>
+            <label htmlFor="type" className="mb-1.5 block text-sm text-concrete/70">Project type</label>
+            <select id="type" name="type" className={`${input} appearance-none`} defaultValue="Steel structures">
+              {["Steel structures", "Concrete", "Civil engineering", "Heavy lifting", "Something else"].map((t) => (
+                <option key={t} className="bg-ink" value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="message" className="mb-1.5 block text-sm text-concrete/70">Message</label>
+          <textarea id="message" name="message" rows={4} placeholder="What do you need to build or lift?" className={`${input} resize-none`} />
+        </div>
+        <button type="submit" className="btn cursor-not-allowed" aria-disabled="true">
+          Form unavailable
+        </button>
+      </fieldset>
     </form>
-  );
-}
-
-function FieldError({ id, msg }: { id: string; msg?: string }) {
-  return (
-    <AnimatePresence>
-      {msg && (
-        <motion.p id={id} role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 text-sm text-orange">
-          {msg}
-        </motion.p>
-      )}
-    </AnimatePresence>
   );
 }
 

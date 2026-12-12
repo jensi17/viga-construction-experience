@@ -26,7 +26,6 @@ Designed & developed by **Jenshi Ghori**.
 - **Next.js 16** (App Router) · **React 19** · **TypeScript** · **Tailwind CSS v4**
 - **Three.js** via **React Three Fiber** and **drei** — every model is procedural geometry (no external 3D assets, no stock photos)
 - **GSAP + ScrollTrigger** — scroll choreography; **Lenis** — smooth scrolling (synced to the GSAP ticker)
-- **MongoDB** (official driver) and **Resend** — server-side only, in `src/app/api/contact` and `src/lib`
 - **Motion** (`motion/react`) — UI animation only (nav, menus, form feedback)
 
 Design rule: one library per property. GSAP/ScrollTrigger write scroll progress into a mutable store; the 3D scene and HUD read it every frame; Motion never touches 3D or scroll values.
@@ -57,11 +56,9 @@ npm run build && npm start
 
 Requires Node 20+.
 
-## Contact form & backend
+## Contact
 
-The form posts to `/api/contact` (Next.js route handler) which validates server-side, rate-limits (persistent, MongoDB-backed), stores the inquiry in **MongoDB Atlas** and notifies the owner through **Resend**. A retry of the same submission never creates a duplicate record or a second email. The email address shown on the page opens Gmail compose (with a `mailto:` fallback) and works independently of the backend.
-
-Setup, environment variables, Atlas/Resend/Vercel instructions: [docs/BACKEND.md](docs/BACKEND.md). Copy `.env.example` to `.env.local` — never commit it.
+There is no backend. The contact form is shown read-only with a notice that it is currently unavailable, and visitors are pointed to a `mailto:` link (and a Gmail compose link elsewhere on the page). Nothing is submitted and no success message is ever displayed.
 
 ## Customising
 
