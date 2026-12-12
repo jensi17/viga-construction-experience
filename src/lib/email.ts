@@ -63,5 +63,5 @@ export async function sendInquiryEmail(i: InquiryInput, createdAt: Date): Promis
     // Resend de-duplicates on this key, so a retry of the same submission never sends a second email.
     { idempotencyKey: `viga-inquiry-${i.submissionId}` },
   );
-  if (error) throw new Error(`Resend rejected the message (${error.name})`);
+  if (error) throw new Error(`Resend rejected the message: ${error.name} — ${error.message}`);
 }

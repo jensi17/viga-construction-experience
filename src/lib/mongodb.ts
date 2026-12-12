@@ -50,13 +50,17 @@ export function getDb(): Promise<Db> {
     cache.ready = getClient()
       .then(async (client) => {
         const db = client.db(process.env.MONGODB_DB_NAME || "viga");
+        // Index creation is best-effort: a user without createIndex privileges must not block saving
+        // inquiries. Failures are logged (type + code only) and retried on the next cold start.
         await Promise.all([
           db.collection("inquiries").createIndex({ submissionId: 1 }, { unique: true }),
           db.collection("inquiries").createIndex({ createdAt: -1 }),
           db.collection("inquiries").createIndex({ status: 1, createdAt: -1 }),
           db.collection("rate_limits").createIndex({ key: 1 }, { unique: true }),
           db.collection("rate_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }), // TTL cleanup
-        ]);
+        ]).catch((err: { name?: string; code?: number; codeName?: string }) =>
+          console.error("[mongodb] index setup failed:", err?.name, err?.code ?? "", err?.codeName ?? ""),
+        );
         return db;
       })
       .catch((err) => {

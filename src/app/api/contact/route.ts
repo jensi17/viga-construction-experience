@@ -12,9 +12,18 @@ const noStore = { "Cache-Control": "no-store" };
 const json = (body: Record<string, unknown>, status: number, extra: Record<string, string> = {}) =>
   NextResponse.json(body, { status, headers: { ...noStore, ...extra } });
 
-// Log the error kind only — never connection strings, keys or visitor details.
-const logFail = (stage: string, err: unknown) =>
-  console.error(`[contact] ${stage} failed:`, err instanceof NotConfiguredError ? err.message : err instanceof Error ? err.name : "unknown error");
+// Diagnostic logging: error type, driver code and a scrubbed message. Connection strings, keys and
+// visitor details are never logged (URIs and re_ keys are redacted from the message defensively).
+const scrub = (m: string) =>
+  m
+    .replace(/mongodb(\+srv)?:\/\/\S+/gi, "[mongodb-uri]")
+    .replace(/re_[A-Za-z0-9_]{8,}/g, "[resend-key]")
+    .slice(0, 300);
+const logFail = (stage: string, err: unknown) => {
+  if (err instanceof NotConfiguredError) return console.error(`[contact] ${stage} failed: not configured — ${err.message}`);
+  const e = err as { name?: string; code?: string | number; codeName?: string; message?: string };
+  console.error(`[contact] ${stage} failed: ${e?.name ?? "Error"}`, JSON.stringify({ code: e?.code ?? null, codeName: e?.codeName ?? null, message: scrub(String(e?.message ?? "")) }));
+};
 
 /**
  * POST /api/contact — the only inquiry endpoint. There is deliberately no GET/list/read route:
@@ -73,9 +82,7 @@ export async function POST(req: Request) {
 
     // 6. Notify. A failure here must not lose or duplicate the inquiry, and must be reported truthfully.
     try {
-      await sendInquiryEmail({ ...inquiry, ...{ name: saved.name, email: saved.email, company: saved.company, message: saved.message } }, saved.createdAt);
-      await col.updateOne({ submissionId: inquiry.submissionId }, { $set: { emailSentAt: new Date() } });
-      return json({ ok: true, notified: true }, 201);
+      await sendInquiryEmail(inquiry, saved.createdAt);
     } catch (err) {
       logFail("email", err);
       return json(
@@ -83,6 +90,9 @@ export async function POST(req: Request) {
         202,
       );
     }
+    // Email accepted by Resend: record it. A failure here is only bookkeeping, the visitor is still notified.
+    await col.updateOne({ submissionId: inquiry.submissionId }, { $set: { emailSentAt: new Date() } }).catch((err) => logFail("mark-notified", err));
+    return json({ ok: true, notified: true }, 201);
   } catch (err) {
     logFail("storage", err);
     return json({ ok: false, error: "server_error", message: "Something went wrong on our side. Please try again, or email directly." }, 500);
